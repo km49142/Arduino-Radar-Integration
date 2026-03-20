@@ -1,0 +1,40 @@
+import serial
+import csv
+import os
+import time
+
+# 1. SET YOUR PORT
+# Find your port in Arduino IDE (e.g., COM3, /dev/ttyUSB0)
+PORT = 'COM4' 
+BAUD = 9600
+
+# Setup the folder
+if not os.path.exists('datasets'):
+    os.makedirs('datasets')
+
+# Connect
+ser = serial.Serial(PORT, BAUD, timeout=1)
+time.sleep(2) # Give Arduino a moment to reset
+
+label = input("What object are you scanning? (e.g., mic, water bottle, empty): ")
+filename = f"datasets/{label}_data.csv"
+
+print(f"Scanning. Press Ctrl+C in this terminal to stop and save.")
+
+try:
+    with open(filename, mode='w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(["angle", "distance", "label"])
+        
+        while True:
+            if ser.in_waiting > 0:
+                line = ser.readline().decode('utf-8').strip()
+                if ',' in line:
+                    # Expecting format: "angle,distance."
+                    data = line.replace('.', '').split(',')
+                    if len(data) == 2:
+                        writer.writerow([data[0], data[1], label])
+                        print(f"Recorded: {data[0]} deg, {data[1]} cm")
+except KeyboardInterrupt:
+    print(f"\nStopped. Data saved to {filename}")
+    ser.close()
